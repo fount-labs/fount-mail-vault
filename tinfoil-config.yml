@@ -19,7 +19,7 @@ networks:
 
 containers:
   - name: vault
-    image: "ghcr.io/fount-labs/fount-mail-vault@sha256:3912264d5e9ef80fcb63ab9770d9f860d490ddcc84b9c22f3613dc9b9b4cff3b" # from Build Image
+    image: "ghcr.io/fount-labs/fount-mail-vault@sha256:d9955ba71e30c6aea09fd22f6b9df9006eb813e34215d483c9c076af3484c81f" # from Build Image v0.2.2
     networks: [peers]
     keys: [transfer]
     attestation: true
