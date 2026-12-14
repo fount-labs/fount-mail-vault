@@ -17,8 +17,12 @@ import (
 
 const (
 	AttestationSocket = "/tinfoil/attestation.sock"
-	MaxDocumentBytes  = 32 << 20
-	MaxBodyBytes      = 2*MaxDocumentBytes + 1<<20
+	// MaxDocumentBytes bounds one attestation document. Live V3 documents
+	// measured 86-124 KiB (2026-12-14: vaults, edge, coordinator, Cloud vault);
+	// 1 MiB leaves room for larger collateral without letting a caller who has
+	// proved nothing make a vault hold tens of megabytes per request.
+	MaxDocumentBytes = 1 << 20
+	MaxBodyBytes     = 2*MaxDocumentBytes + 64<<10
 )
 
 // BeginResponse carries the holder's one-use nonce. HolderKey is the holder's
