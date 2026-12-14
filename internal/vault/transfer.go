@@ -31,6 +31,15 @@ func (s *Server) handleBegin(w http.ResponseWriter, _ *http.Request) {
 // handleFinish is the only way the keyset leaves a vault. The channel is
 // untrusted: TLS ends at the peer's shim and proves nothing about its code.
 func (s *Server) handleFinish(w http.ResponseWriter, r *http.Request) {
+	// Anyone can call this, and each call reads up to MaxBodyBytes and runs the
+	// verifier, so only a few run at once; the rest are told to retry.
+	select {
+	case s.finishing <- struct{}{}:
+		defer func() { <-s.finishing }()
+	default:
+		writeError(w, http.StatusServiceUnavailable, errBusy)
+		return
+	}
 	var req wire.FinishRequest
 	if !decode(w, r, wire.MaxBodyBytes, &req) {
 		return

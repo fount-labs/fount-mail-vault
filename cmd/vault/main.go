@@ -47,6 +47,13 @@ func main() {
 	s := vault.NewServer(cfg, transfer, wire.NewSocketAttester(wire.AttestationSocket), verifier, &http.Client{Timeout: 90 * time.Second})
 	go s.Run(context.Background())
 	log.Printf("vault listening on %s, transfer key %s, commitment %q, peers %v", listenAddr, wire.Fingerprint(transfer.PublicKey()), cfg.Commitment, cfg.Peers)
-	srv := &http.Server{Addr: listenAddr, Handler: s.Routes(), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{
+		Addr:              listenAddr,
+		Handler:           s.Routes(),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
+	}
 	log.Fatal(srv.ListenAndServe())
 }

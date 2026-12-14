@@ -60,3 +60,16 @@ const MaxSharesPerRecipient = maxSharesPerRecipient
 
 // BeforeCombine sets a hook that runs as each restore attempt begins.
 func (s *Server) BeforeCombine(f func()) { s.beforeCombine = f }
+
+// HoldFinishSlots takes every /transfer/finish slot, as that many requests in
+// progress would, and returns the function that frees them.
+func (s *Server) HoldFinishSlots() func() {
+	for range maxFinishing {
+		s.finishing <- struct{}{}
+	}
+	return func() {
+		for range maxFinishing {
+			<-s.finishing
+		}
+	}
+}

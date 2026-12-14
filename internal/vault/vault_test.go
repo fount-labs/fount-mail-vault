@@ -796,3 +796,45 @@ func (f *fixture) mustKey(t *testing.T, i int) *ecdh.PrivateKey {
 	}
 	return k
 }
+
+// An anonymous caller can't make the vault buffer more than MaxBodyBytes, nor
+// run more than a few verifies at once; a pull that finds it busy retries.
+func TestFinishIsBounded(t *testing.T) {
+	f := newFixture(t, 1, 1)
+	holder := f.vault("vault-a", "v1.0.0", "")
+	big := `{"nonce":"` + strings.Repeat("A", int(wire.MaxBodyBytes)) + `"}`
+	resp, err := http.Post(holder.url+"/transfer/finish", "application/json", strings.NewReader(big))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("an oversized finish got %d", resp.StatusCode)
+	}
+
+	release := holder.s.HoldFinishSlots()
+	resp, err = http.Post(holder.url+"/transfer/finish", "application/json", strings.NewReader("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("a finish with every slot taken got %d", resp.StatusCode)
+	}
+	release()
+	resp, err = http.Post(holder.url+"/transfer/finish", "application/json", strings.NewReader("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("a finish after the slots were freed got %d, want the decode error", resp.StatusCode)
+	}
+}
+
+// Every live V3 document measured on 2026-12-14 was under 128 KiB.
+func TestDocumentBoundFitsLiveDocuments(t *testing.T) {
+	if wire.MaxDocumentBytes < 512<<10 {
+		t.Fatalf("MaxDocumentBytes %d leaves too little room over the 124 KiB measured", wire.MaxDocumentBytes)
+	}
+}

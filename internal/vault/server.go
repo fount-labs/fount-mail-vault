@@ -39,7 +39,13 @@ var (
 	errHeld       = errors.New("this vault already holds a keyset")
 	errSendHeld   = errors.New("this vault already holds a send keyset")
 	errNoSendSlot = errors.New("this release has a send commitment, so it can't generate a send keyset")
+	errBusy       = errors.New("too many transfers in progress: retry")
 )
+
+// maxFinishing is how many /transfer/finish requests run at once. Each holds
+// up to wire.MaxBodyBytes and runs the verifier; a vault answers a handful of
+// pulls a day.
+const maxFinishing = 4
 
 // Verifier is attest.Verifier, behind an interface so tests can stand in for hardware.
 type Verifier interface {
@@ -98,6 +104,9 @@ type Server struct {
 	verifier Verifier
 	client   *http.Client
 	booted   time.Time
+
+	// finishing holds a slot for each /transfer/finish in progress.
+	finishing chan struct{}
 
 	mu          sync.Mutex
 	keyset      *wire.Keyset
@@ -165,6 +174,7 @@ func NewServer(cfg *Config, transfer *ecdh.PrivateKey, a wire.Attester, v Verifi
 		},
 		instance:     hex.EncodeToString(instance),
 		counterCalls: make(chan struct{}, maxCounterCalls),
+		finishing:    make(chan struct{}, maxFinishing),
 		peerBase:     func(host string) string { return "https://" + host },
 	}
 	s.servingKey = tlsKeyServing(client, func(host string) string { return s.peerBase(host) })
